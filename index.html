@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Demo: ASR-Aware Speech Enhancement</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        audio {
+            height: 32px;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen text-slate-900 font-sans antialiased">
+
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+
+        <header class="border-b border-slate-200 pb-5 mb-8">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 font-serif">
+                ASR-Aware Speech Enhancement
+            </h1>
+            <p class="text-xs text-slate-500 font-mono mt-1 uppercase tracking-wider">
+                Audio Demo Page
+            </p>
+        </header>
+
+        <div class="bg-white border border-slate-200 p-5 mb-8 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+            <h2 class="text-sm font-bold font-mono text-slate-700 uppercase tracking-wide mb-3">Signal Input</h2>
+            <form id="uploadForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="border border-slate-200 bg-slate-50/50 p-4 rounded-none">
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Noisy Audio
+                            File (.wav)</label>
+                        <input type="file" id="noisyFile" accept="audio/*" required
+                            class="block w-full text-xs text-slate-500 file:mr-3 file:py-1 file:px-3 file:border file:border-slate-300 file:bg-white file:text-slate-700 file:font-medium file:text-xs file:cursor-pointer hover:file:bg-slate-50">
+                    </div>
+
+                    <div class="border border-slate-200 bg-slate-50/50 p-4 rounded-none">
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Clean
+                            Reference File (.wav) - <span
+                                class="text-slate-400 lowercase italic">Optional</span></label>
+                        <input type="file" id="cleanFile" accept="audio/*"
+                            class="block w-full text-xs text-slate-500 file:mr-3 file:py-1 file:px-3 file:border file:border-slate-300 file:bg-white file:text-slate-700 file:font-medium file:text-xs file:cursor-pointer hover:file:bg-slate-50">
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-start pt-2">
+                    <button type="submit" id="submitBtn"
+                        class="bg-slate-900 hover:bg-slate-800 text-white font-mono font-bold text-xs py-2 px-6 border border-transparent shadow-sm transition-colors cursor-pointer uppercase tracking-wider">
+                        Run Evaluation Pipeline
+                    </button>
+
+                    <div id="loading" class="hidden mt-3 items-center space-x-2 text-slate-600 font-mono text-xs">
+                        <svg class="animate-spin h-3.5 w-3.5 text-slate-700" xmlns="http://www.w3.org/2000/svg"
+                            fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3">
+                            </circle>
+                            <path class="opacity-75" fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                            </path>
+                        </svg>
+                        <span class="animate-pulse">Processing audio signals...</span>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div id="resultsSection" class="hidden space-y-4">
+            <div class="border-b border-slate-200 pb-1 mb-2">
+                <h3 class="text-sm font-bold font-mono text-slate-700 uppercase tracking-wide">Experimental Results</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+                <div
+                    class="bg-white border border-slate-200 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div
+                        class="bg-slate-100/80 border-b border-slate-200 px-3 py-1.5 flex justify-between items-center">
+                        <span class="font-mono text-xs font-bold text-slate-800">01 / Noisy Speech</span>
+                        <span
+                            class="text-[9px] font-mono bg-red-50 text-red-700 px-1 border border-red-200/60 font-bold">Unprocessed</span>
+                    </div>
+                    <div class="p-4 space-y-4 flex-grow">
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">ASR
+                                Transcript:</span>
+                            <div id="noisyAsr"
+                                class="mt-1 font-serif text-sm text-slate-800 bg-slate-50 p-3 border border-slate-100 min-h-[85px] leading-relaxed break-words italic">
+                                ...</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">Audio
+                                Output:</span>
+                            <audio id="noisyAudio" controls class="w-full mt-1"></audio>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">STFT
+                                Spectrogram:</span>
+                            <div class="bg-white p-1 border border-slate-200 mt-1">
+                                <img id="noisyStft" src="" alt="Noisy Spectrogram" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="cleanColumn"
+                    class="bg-white border border-slate-200 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div
+                        class="bg-slate-100/80 border-b border-slate-200 px-3 py-1.5 flex justify-between items-center">
+                        <span class="font-mono text-xs font-bold text-slate-800">02 / Clean Reference</span>
+                        <span
+                            class="text-[9px] font-mono bg-emerald-50 text-emerald-700 px-1 border border-emerald-200/60 font-bold">Target</span>
+                    </div>
+                    <div class="p-4 space-y-4 flex-grow">
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">ASR
+                                Transcript:</span>
+                            <div id="cleanAsr"
+                                class="mt-1 font-serif text-sm text-slate-800 bg-slate-50 p-3 border border-slate-100 min-h-[85px] leading-relaxed break-words">
+                                ...</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">Audio
+                                Output:</span>
+                            <audio id="cleanAudio" controls class="w-full mt-1"></audio>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">STFT
+                                Spectrogram:</span>
+                            <div class="bg-white p-1 border border-slate-200 mt-1">
+                                <img id="cleanStft" src="" alt="Clean Spectrogram" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-white border border-slate-200 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div
+                        class="bg-slate-100/80 border-b border-slate-200 px-3 py-1.5 flex justify-between items-center">
+                        <span class="font-mono text-xs font-bold text-slate-800">03 / TF-GridNet (Cosine)</span>
+                        <span
+                            class="text-[9px] font-mono bg-blue-50 text-blue-700 px-1 border border-blue-200/60 font-bold">Enhanced
+                            A</span>
+                    </div>
+                    <div class="p-4 space-y-4 flex-grow">
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">ASR
+                                Transcript:</span>
+                            <div id="cosAsr"
+                                class="mt-1 font-serif text-sm text-blue-900 bg-blue-50/40 p-3 border border-blue-100/50 min-h-[85px] leading-relaxed break-words font-medium">
+                                ...</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">Audio
+                                Output:</span>
+                            <audio id="cosAudio" controls class="w-full mt-1"></audio>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">STFT
+                                Spectrogram:</span>
+                            <div class="bg-white p-1 border border-slate-200 mt-1">
+                                <img id="cosStft" src="" alt="Cosine Enhanced Spectrogram" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-white border border-slate-200 flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div
+                        class="bg-slate-100/80 border-b border-slate-200 px-3 py-1.5 flex justify-between items-center">
+                        <span class="font-mono text-xs font-bold text-slate-800">04 / TF-GridNet (ESPnet)</span>
+                        <span
+                            class="text-[9px] font-mono bg-purple-50 text-purple-700 px-1 border border-purple-200/60 font-bold">Enhanced
+                            B</span>
+                    </div>
+                    <div class="p-4 space-y-4 flex-grow">
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">ASR
+                                Transcript:</span>
+                            <div id="espAsr"
+                                class="mt-1 font-serif text-sm text-purple-900 bg-purple-50/40 p-3 border border-purple-100/50 min-h-[85px] leading-relaxed break-words font-medium">
+                                ...</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">Audio
+                                Output:</span>
+                            <audio id="espAudio" controls class="w-full mt-1"></audio>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-mono text-slate-400 block uppercase tracking-wider">STFT
+                                Spectrogram:</span>
+                            <div class="bg-white p-1 border border-slate-200 mt-1">
+                                <img id="espStft" src="" alt="ESPnet Enhanced Spectrogram" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="mt-12 space-y-8 border-t border-slate-200 pt-8">
+            <div class="border-b border-slate-200 pb-1">
+                <h3 class="text-sm font-bold font-mono text-slate-700 uppercase tracking-wide">Solution Architecture
+                    Overview</h3>
+            </div>
+
+            <div class="space-y-2">
+                <span class="text-xs font-bold font-mono text-slate-600 uppercase tracking-wider block">Figure 1: System Architecture Overview</span>
+                <div class="bg-white p-2 border border-slate-200 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <img src="assets/system.png" alt="System Architecture Diagram" class="w-full h-auto object-cover">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="text-xs font-bold font-mono text-slate-600 uppercase tracking-wider block">Figure 2: Model Training Strategy & Objective Functions</span>
+                <div class="bg-white p-2 border border-slate-200 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <img src="assets/training.png" alt="Training Process Diagram" class="w-full h-auto object-cover">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="text-xs font-bold font-mono text-slate-600 uppercase tracking-wider block">Figure 3: Evaluations & WER Objective Metrics</span>
+                <div class="bg-white p-2 border border-slate-200 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <img src="assets/result.png" alt="Experimental Quantitative Results"
+                        class="w-full h-auto object-cover">
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-12 pt-4 border-t border-slate-200 text-center text-[11px] font-mono text-slate-400">
+            Viettel Digital Talent 2026
+        </footer>
+    </div>
+
+    <script>
+        const API_URL = "https://dauduchieu-ddh-vdt2026.hf.space/upload-audio/";
+        const ASR_URL = "https://dauduchieu-ddh-vdt2026.hf.space/transcribe-audio/";
+
+        // Template loading text ASR
+        const loadingHtml = `<span class="flex items-center space-x-1 text-xs text-slate-400 font-mono animate-pulse">
+            <svg class="animate-spin h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+            <span>Transcribing...</span>
+        </span>`;
+
+        async function fetchAsrText(audioBase64, targetElementId) {
+            const el = document.getElementById(targetElementId);
+            el.innerHTML = loadingHtml;
+
+            if (!audioBase64) {
+                el.innerText = "[No Audio Data]";
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append("audio_base64", audioBase64);
+
+                const res = await fetch(ASR_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) throw new Error("ASR Error");
+                const data = await res.json();
+                el.innerText = data.asr_text || "[Empty/No Result]";
+            } catch (err) {
+                el.innerText = "[Transcription Error]";
+            }
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const noisyFileInput = document.getElementById('noisyFile');
+            const cleanFileInput = document.getElementById('cleanFile');
+            const submitBtn = document.getElementById('submitBtn');
+            const loading = document.getElementById('loading');
+            const resultsSection = document.getElementById('resultsSection');
+
+            if (!noisyFileInput.files[0]) {
+                alert("Please select a noisy audio file to upload.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("noisy_file", noisyFileInput.files[0]);
+            if (cleanFileInput.files[0]) {
+                formData.append("clean_file", cleanFileInput.files[0]);
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-40', 'cursor-not-allowed');
+            loading.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+
+            try {
+                // SE + STFT image
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP Error Status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Audio + Spectrogram show
+                document.getElementById('noisyAudio').src = data.noisy_speech.audio;
+                document.getElementById('noisyStft').src = data.noisy_speech.stft_image;
+
+                if (data.has_clean) {
+                    document.getElementById('cleanColumn').classList.remove('hidden');
+                    document.getElementById('cleanAudio').src = data.clean_speech.audio;
+                    document.getElementById('cleanStft').src = data.clean_speech.stft_image;
+                } else {
+                    document.getElementById('cleanColumn').classList.add('hidden');
+                }
+
+                document.getElementById('cosAudio').src = data.cos_enhanced.audio;
+                document.getElementById('cosStft').src = data.cos_enhanced.stft_image;
+
+                document.getElementById('espAudio').src = data.esp_enhanced.audio;
+                document.getElementById('espStft').src = data.esp_enhanced.stft_image;
+
+                // Show results section
+                resultsSection.classList.remove('hidden');
+                loading.classList.add('hidden');
+
+                // ASR text fetch
+                fetchAsrText(data.noisy_speech.audio, 'noisyAsr');
+                if (data.has_clean) {
+                    fetchAsrText(data.clean_speech.audio, 'cleanAsr');
+                }
+                fetchAsrText(data.cos_enhanced.audio, 'cosAsr');
+                fetchAsrText(data.esp_enhanced.audio, 'espAsr');
+
+            } catch (error) {
+                console.error(error);
+                alert("SYSTEM ERROR: Failed to fetch evaluation pipeline from background process.\n" + error.message);
+                loading.classList.add('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+            }
+        });
+    </script>
+</body>
+
+</html>
